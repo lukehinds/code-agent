@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  code_agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - AGENTUP_CONFIG_PATH=/app/agentup.yml
+      - PYTHONUNBUFFERED=1
+      # AI Provider Configuration
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      # State Management
+      - VALKEY_URL=redis://valkey:6379/0
+      # Cache Backend
+      - CACHE_BACKEND_URL=redis://valkey:6379/1
+    volumes:
+      - ./agentup.yml:/app/agentup.yml:ro
+      - ./.env:/app/.env:ro
+    depends_on:
+      - valkey
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8000/health', timeout=5.0)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+  valkey:
+    image: cgr.dev/chainguard/valkey:latest
+    ports:
+      - "6379:6379"
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  valkey_data:
